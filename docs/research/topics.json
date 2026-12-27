@@ -1,0 +1,15 @@
+{
+ "access_and_login":"auth|login|log ?in|sign[ -]?in|oauth|permission|credential|登录|权限|授权",
+ "model_or_provider":"provider|ollama|openai.compat|endpoint|api key|base.url|custom model|model (selection|list|switch|config)|模型|供应商",
+ "reliability":"crash|freez|stuck|hang(s|ing| )|timeout|unresponsive|slow|latency|memory leak|stalls|卡住|卡死|闪退|崩溃|卡顿|超时|性能",
+ "continuity_and_history":"session|resume|history|conversation|transcript|handoff|hand.off|checkpoint|restor|chat.*(lost|gone|disappear|miss|recover)|context.*(loss|lost|compact)|compaction|历史|会话|上下文|对话|恢复|接力",
+ "cost_and_usage":"billing|usage|quota|rate.limit|credits?|token (count|consum|usage)|cost|limits? reached|用量|额度|计费|费用|消耗|限流",
+ "transfer_and_backup":"sync|export|import|backup|back up|migrat|portab|同步|导入|导出|备份|迁移",
+ "search_and_evidence":"search|indexing|retriev|citation|rag\\b|reference|grounding|检索|引用|搜索|索引|溯源",
+ "file_and_media":"attachment|upload|download|pdf|image|audio|video|clipboard|screenshot|上传|下载|附件|图片|视频|文件|截图",
+ "tool_integrations":"\\bmcp\\b|tool.call|function.call|connector|plug.?in|skills?\\b|extension|integration|工具调用|插件|集成|技能",
+ "safety_and_privacy":"privacy|sensitive|secret|data leak|expos|sandbox|consent|approval|approve|redact|隐私|泄露|沙箱|审批|敏感",
+ "automation":"scheduler?|cron|workflow|trigger|webhook|runs? fail|pipeline|execution|工作流|自动化|定时|触发",
+ "mobile_access":"mobile|ios\\b|iphone|android|ipad|手机|移动端|安卓",
+ "verification":"verif(y|ication)|evaluat|hallucinat|test[s ]+(fail|pass|skip)|false (claim|positive|success)|wrong answer|误报|幻觉|验证|验收"
+}

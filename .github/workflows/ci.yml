@@ -1,0 +1,32 @@
+name: checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      matrix:
+        node: [22, 24, 26]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm ci
+      - run: npm run check
+      - run: node tools/rehearse.mjs
+      - name: Test the installable archive
+        run: |
+          npm pack
+          npm install --prefix "$RUNNER_TEMP/probe" ./loopquench-0.1.0.tgz
+          cd "$RUNNER_TEMP/probe"
+          ./node_modules/.bin/loopquench demo --json
+      - name: Check offline UI in Chrome
+        if: matrix.node == 22
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ui" --ignore-scripts playwright@1.56.1
+          NODE_PATH="$RUNNER_TEMP/ui/node_modules" node tools/browser.cjs "$RUNNER_TEMP/shots"
