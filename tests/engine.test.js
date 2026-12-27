@@ -393,3 +393,87 @@ test("never pair tool calls across sessions", () => {
   assert.equal(r.diagnostics.unmatched, 2);
   assert.equal(r.events[0].result, null);
 });
+test("hook checks serialized pairs including earlier overlapping writes", () => {
+  const w = begin("w");
+  w.message.content[0].name = "Write";
+  const extra = (row, block) => ({
+    ...row,
+    message: { content: [...row.message.content, block] },
+  });
+  const beforeLast = pairs.slice(0, -1);
+  for (const rows of [
+    [w, ...pairs, end("w"), next],
+    [w, ...pairs.slice(0, 4), end("w"), ...pairs.slice(4), next],
+    [...beforeLast, extra(end("3"), { type: "image" }), next],
+    [...beforeLast, { ...end("3"), type: "assistant" }, next],
+    [...pairs, { type: "attachment" }, next],
+    [...pairs, extra(next, { type: "server_tool_use" })],
+    [...pairs, extra(begin("4"), { type: "server_tool_use" }), end("4"), next],
+    [begin("1", JSON.stringify(sample.input)), ...pairs.slice(1), next],
+  ])
+    assert.deepEqual(preflight(request, lines(rows)), {});
+  assert.equal(
+    preflight(request, lines([w, end("w"), ...pairs, next])).hookSpecificOutput
+      .permissionDecision,
+    "deny",
+  );
+});
+test("hook ignores empty and ambiguous results and cannot use the research baseline", () => {
+  const run = (makeOutput, settings) =>
+    preflight(
+      request,
+      lines([
+        ...["1", "2", "3"].flatMap((id) => [
+          begin(id),
+          end(id, makeOutput(id)),
+        ]),
+        next,
+      ]),
+      settings,
+    );
+  for (const value of [
+    false,
+    [],
+    {},
+    [{ type: "unknown" }],
+    [{ type: "text", text: "  " }],
+  ])
+    assert.deepEqual(
+      run(() => value),
+      {},
+    );
+  assert.deepEqual(
+    run((id) => id, { commandOnly: true }),
+    {},
+  );
+  const content = [{ type: "text", text: "value" }];
+  assert.deepEqual(
+    run((id) => (id === "3" ? JSON.stringify(content) : content)),
+    {},
+  );
+  assert.equal(
+    run(() => content).hookSpecificOutput.permissionDecision,
+    "deny",
+  );
+});
+test("Codex uses the envelope exit status, never log content", () => {
+  const output = (code) =>
+    "Wall time: 0.2 seconds\nProcess exited with code " +
+    code +
+    "\nOutput:\nProcess exited with code 1";
+  assert.equal(inspect(lines(cx("1", output(0)))).totals.failed, 0);
+  assert.equal(inspect(lines(cx("1", output(-1)))).totals.failed, 1);
+  assert.equal(
+    inspect(lines(cx("1", "Process exited with code 1"))).totals.failed,
+    0,
+  );
+});
+test("import rejects arguments that exceed the analysis depth limit", () => {
+  const deep = (n) =>
+    wrap({
+      ...sample,
+      input: Array.from({ length: n }).reduce((x) => [x], "ok"),
+    });
+  assert.throws(() => parseTrace(deep(50)), /nested too deeply/);
+  assert.equal(analyze(parseTrace(deep(49))).steps.length, 1);
+});

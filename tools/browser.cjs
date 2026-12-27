@@ -107,6 +107,24 @@ async function test() {
         /1 imported · 1 duplicates · 1 unreadable/,
       );
       await click("Close");
+      const deep = Array.from({ length: 50 }).reduce((v) => [v], "ok");
+      await upload([
+        {
+          ...payload,
+          name: "unexpected.json",
+          buffer: Buffer.from(
+            JSON.stringify({ ...JSON.parse(one), input: deep }),
+          ),
+        },
+      ]);
+      await page.getByText("Import report").waitFor();
+      assert.match(
+        await page.locator("dialog").innerText(),
+        /0 imported · 0 duplicates · 1 unreadable/,
+      );
+      await click("Close");
+      assert.equal(await page.locator("#name").innerText(), "unit.jsonl");
+      assert.equal(await page.getByText("unexpected.json").count(), 0);
       await page.locator(".evidence summary").click();
       assert.match(
         await page.locator("pre").first().innerText(),

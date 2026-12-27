@@ -24,7 +24,7 @@ This integration is experimental. First obtain a trusted CLI executable on PATH.
 The command expects hook JSON on stdin and opens only the supplied transcript path. A denial requires all of the following.
 
 1. The final record is an assistant message with a unique pending native Read matching session ID, call ID and exact arguments.
-2. The immediately preceding repeated sequence consists of ordered completed native reads with matching input and results. No eligible sequence spans a user turn, write or compaction.
+2. The immediately preceding repeated sequence consists of consecutive assistant Read and user tool_result pairs, one call and one nonempty text result per pair, with matching input and results. Intervening metadata or an earlier call returning during the sequence disables the decision. No eligible sequence spans a user turn, write or compaction.
 3. The observed history has no detected parse gaps, pending earlier calls, mixed sessions, sidechains or overlapping eligible reads.
 
 A denial returns `hookSpecificOutput.permissionDecision = "deny"`. On missing evidence, stale transcript, other tools, errors or uncertainty it returns `{}`, leaving normal policy in control. It never auto-approves an operation. [Transcript writing can lag](https://code.claude.com/docs/en/hooks#common-input-fields), so this rule may never activate on a given client version. The current release was validated with a subprocess probe, not a live provider.

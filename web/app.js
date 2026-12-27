@@ -221,13 +221,14 @@ dialog.addEventListener("close", () => {
   if (!dialog.open) dialog.replaceChildren();
 });
 function activate(r) {
+  const nextReport = analyze(r.trace, opts);
   active = r;
   selected = 0;
   cursor = 0;
   view = "review";
   if (comparison === active.id)
     comparison = runs.find((other) => other !== active).id;
-  refresh();
+  refresh(nextReport);
 }
 async function persist() {
   const r = active;
@@ -349,9 +350,9 @@ function shelf() {
   }
   $("#library").replaceChildren(...groups);
 }
-function refresh() {
+function refresh(nextReport) {
   document.documentElement.lang = chinese ? "zh-CN" : "en";
-  report = analyze(active.trace, opts);
+  report = nextReport ?? analyze(active.trace, opts);
   if (!report.alerts[selected]) selected = 0;
   shelf();
   $("#name").textContent = nameOf(active);

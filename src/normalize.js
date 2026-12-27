@@ -54,12 +54,17 @@ export function classify(tool, args) {
 }
 // Only strip metadata on a complete, recognized Codex exec envelope.
 function codexBody(raw) {
-  if (typeof raw !== "string") return raw;
+  if (typeof raw !== "string") return { body: raw };
   const match = raw.match(
     /^(?:Chunk ID: [a-zA-Z0-9_-]+\r?\n)?Wall time: [0-9.]+ seconds\r?\nProcess exited with code (-?\d+)\r?\n(?:Original token count: \d+\r?\n)?Output:\r?\n([\s\S]*)$/,
   );
-  if (!match || /truncated|omitted due to/i.test(match[2])) return raw;
-  return "exit " + match[1] + "\n" + match[2];
+  if (!match) return { body: raw };
+  return {
+    body: /truncated|omitted due to/i.test(match[2])
+      ? raw
+      : "exit " + match[1] + "\n" + match[2],
+    failed: Number(match[1]) !== 0,
+  };
 }
 function signal(data, role, source) {
   return { kind: role, source, at: data.timestamp || null };
@@ -96,7 +101,7 @@ export function parseTrace(input, { pendingId = null } = {}) {
   }
   function tool(name, args, source, at = null) {
     const obj = decodeArgs(args);
-    canonical(obj); // validate depth at import time, before persisting any trace
+    canonical(obj, 1); // validate depth at import time, before persisting any trace
     const tool = typeof name === "string" && name ? name : "unknown";
     const kind = classify(tool, obj);
     commands++;
@@ -268,14 +273,10 @@ export function parseTrace(input, { pendingId = null } = {}) {
           begin(p.call_id, p.name, p.arguments ?? p.input, n, r.timestamp);
         else if (
           ["function_call_output", "custom_tool_call_output"].includes(p.type)
-        )
-          end(
-            p.call_id,
-            codexBody(p.output),
-            p.is_error || /^Process exited with code [1-9]/m.test(p.output),
-            n,
-          );
-        else if (p.type === "message" && p.role === "user")
+        ) {
+          const { body, failed } = codexBody(p.output);
+          end(p.call_id, body, p.is_error || failed, n);
+        } else if (p.type === "message" && p.role === "user")
           barrier("user", n, r);
         else if (!["reasoning", "message"].includes(p.type)) {
           skipped++;
