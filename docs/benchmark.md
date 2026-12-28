@@ -25,7 +25,7 @@ All signals occurred before the final unpaired action. Only the last column excl
 - **76207**. Identical responses recur at calls 15–144. The dataset still marks the task as resolved. An automatic stop would have prevented the recorded ending.
 - **4006**. A three-action pattern first triggers at call 54. Compound shell commands include edits. Heuristic tool categories cannot establish what actually changed. The optional native read hook would not act on a shell command.
 
-The [online viewer](https://iyumei.github.io/loopquench/) includes masked projections of those rows. The projections preserve event order, tool class, equality IDs, normalized output length and target. They exclude source text, conversations and patches. Attribution goes to [Nebius](https://huggingface.co/datasets/nebius/SWE-agent-trajectories) under the [dataset license](https://creativecommons.org/licenses/by/4.0/). The MIT license covers LoopQuench code.
+The [online viewer](https://voidaim.github.io/loopquench/) includes masked projections of those rows. The projections preserve event order, tool class, equality IDs, normalized output length and target. They exclude source text, conversations and patches. Attribution goes to [Nebius](https://huggingface.co/datasets/nebius/SWE-agent-trajectories) under the [dataset license](https://creativecommons.org/licenses/by/4.0/). The MIT license covers LoopQuench code.
 
 ## Reproduce
 

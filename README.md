@@ -4,13 +4,13 @@
 
 Find the first repeated sequence in a local trace. Compare the actual results, revisit a context reset, and test a stopping rule before it touches a live task.
 
-[Open the trace lab](https://iyumei.github.io/loopquench/) · [Download offline HTML](https://github.com/iYuMei/loopquench/releases/latest/download/loopquench.html) · [中文](README.zh-CN.md) · [1,000-trace study](docs/benchmark.md) · [Why we built it](docs/research/README.md)
+[Open the trace lab](https://voidaim.github.io/loopquench/) · [Download offline HTML](https://github.com/VoidAim/loopquench/releases/latest/download/loopquench.html) · [中文](README.zh-CN.md) · [1,000-trace study](docs/benchmark.md) · [Why we built it](docs/research/README.md)
 
-[![The replay links a repeated two-call cycle to its individual observations.](docs/replay.png)](https://iyumei.github.io/loopquench/)
+[![The replay links a repeated two-call cycle to its individual observations.](docs/replay.png)](https://voidaim.github.io/loopquench/)
 
 ## Try to fool the detector
 
-Open the [lab](https://iyumei.github.io/loopquench/) without an account or API key.
+Open the [lab](https://voidaim.github.io/loopquench/) without an account or API key.
 
 1. Choose **Checkout loop**. Click the repeated sequence at call 12, then inspect calls 7, 9 and 11. Same request, same result. **Hotspots** ranks the repeated output.
 2. Choose **#15420**. The agent keeps scrolling. The command stays the same and the text changes. An argument-only rule fires. The default rule stays quiet.
@@ -24,14 +24,14 @@ The three public examples use anonymous equality IDs derived from [Nebius SWE-ag
 Node.js 22+ runs the CLI with zero runtime dependencies.
 
 ```sh
-git clone https://github.com/iYuMei/loopquench.git
+git clone https://github.com/VoidAim/loopquench.git
 cd loopquench
 node bin/loopquench.mjs demo
 node bin/loopquench.mjs compare examples/reads.jsonl examples/progress.jsonl
 node tools/rehearse.mjs
 ```
 
-To install the [release archive](https://github.com/iYuMei/loopquench/releases/latest), download it and run `npm install -g ./loopquench-0.1.0.tgz`. Review [supported formats](docs/formats.md) and [privacy](SECURITY.md) before choosing a transcript.
+To install the [release archive](https://github.com/VoidAim/loopquench/releases/latest), download it and run `npm install -g ./loopquench-0.1.1.tgz`. Review [supported formats](docs/formats.md) and [privacy](SECURITY.md) before choosing a transcript.
 
 ```sh
 loopquench check run.jsonl --repeats 3 --period 8 --budget 100

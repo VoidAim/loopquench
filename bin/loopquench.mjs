@@ -66,7 +66,7 @@ async function main() {
     return;
   }
   if (command === "--version") {
-    print("0.1.0");
+    print("0.1.1");
     return;
   }
   const { values: v, positionals } = parseArgs({

@@ -1,12 +1,12 @@
 {
   "name": "loopquench",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Find repeated agent work, inspect evidence and rehearse a read guard locally.",
   "type": "module",
   "license": "MIT",
   "author": "iYuMei",
-  "repository": "github:iYuMei/loopquench",
-  "homepage": "https://iyumei.github.io/loopquench/",
+  "repository": "github:VoidAim/loopquench",
+  "homepage": "https://voidaim.github.io/loopquench/",
   "bin": {
     "loopquench": "./bin/loopquench.mjs"
   },

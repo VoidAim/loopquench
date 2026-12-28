@@ -2,7 +2,7 @@
 
 AI 助手跑了很久，究竟在哪一步开始重复工作？
 
-[打开在线工作台](https://iyumei.github.io/loopquench/) · [下载离线版](https://github.com/iYuMei/loopquench/releases/latest/download/loopquench.html) · [调研数据](docs/research/README.md) · [评测方法](docs/benchmark.md) · [English](README.md)
+[打开在线工作台](https://voidaim.github.io/loopquench/) · [下载离线版](https://github.com/VoidAim/loopquench/releases/latest/download/loopquench.html) · [调研数据](docs/research/README.md) · [评测方法](docs/benchmark.md) · [English](README.md)
 
 ## 三分钟核验
 
@@ -18,14 +18,14 @@ AI 助手跑了很久，究竟在哪一步开始重复工作？
 需要 Node.js 22 或更高版本。命令行不依赖第三方运行库。
 
 ```sh
-git clone https://github.com/iYuMei/loopquench.git
+git clone https://github.com/VoidAim/loopquench.git
 cd loopquench
 node bin/loopquench.mjs demo
 node bin/loopquench.mjs compare examples/reads.jsonl examples/progress.jsonl
 node tools/rehearse.mjs
 ```
 
-下载[发行包](https://github.com/iYuMei/loopquench/releases/latest)后可用 `npm install -g ./loopquench-0.1.0.tgz` 安装。运行 `loopquench watch 文件名.jsonl` 跟踪新增完整行。监视模式不会终止任何进程。控制自己编写的 Agent 可使用 [ReadGuard](README.md#intervene-inside-an-agent)。Claude Code 用户可按[文档](docs/guard.md)单独选择是否启用读取拦截。
+下载[发行包](https://github.com/VoidAim/loopquench/releases/latest)后可用 `npm install -g ./loopquench-0.1.1.tgz` 安装。运行 `loopquench watch 文件名.jsonl` 跟踪新增完整行。监视模式不会终止任何进程。控制自己编写的 Agent 可使用 [ReadGuard](README.md#intervene-inside-an-agent)。Claude Code 用户可按[文档](docs/guard.md)单独选择是否启用读取拦截。
 
 ## 实测边界
 

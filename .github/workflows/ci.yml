@@ -22,7 +22,7 @@ jobs:
       - name: Test the installable archive
         run: |
           npm pack
-          npm install --prefix "$RUNNER_TEMP/probe" ./loopquench-0.1.0.tgz
+          npm install --prefix "$RUNNER_TEMP/probe" ./loopquench-0.1.1.tgz
           cd "$RUNNER_TEMP/probe"
           ./node_modules/.bin/loopquench demo --json
       - name: Check offline UI in Chrome
