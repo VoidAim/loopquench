@@ -6,6 +6,7 @@ const [page, css, bundle] = await Promise.all([
   readFile("web/style.css", "utf8"),
   build({
     entryPoints: ["web/app.js"],
+    loader: { ".jsonl": "text" },
     bundle: true,
     format: "iife",
     minify: true,

@@ -21,10 +21,12 @@ jobs:
       - run: node tools/rehearse.mjs
       - name: Test the installable archive
         run: |
-          npm pack
-          npm install --prefix "$RUNNER_TEMP/probe" ./loopquench-0.1.1.tgz
+          archive=$(npm pack --silent)
+          npm install --prefix "$RUNNER_TEMP/probe" "./$archive"
           cd "$RUNNER_TEMP/probe"
           ./node_modules/.bin/loopquench demo --json
+          ./node_modules/.bin/loopquench check node_modules/loopquench/examples/timed-tests.jsonl --ignore-test-timing --json > report.json
+          node -e "const a = require('./report.json').alerts[0]; if (a?.match !== 'test-timing' || a.at !== 3) process.exit(1)"
       - name: Check offline UI in Chrome
         if: matrix.node == 22
         run: |

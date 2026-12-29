@@ -7,6 +7,8 @@ import {
   brief,
 } from "../src/index.js";
 import { scenario } from "../examples/demo.js";
+import { testTiming } from "../src/test-timing.js";
+import timedTests from "../examples/timed-tests.jsonl";
 import { load, save, remove, identifier } from "./storage.js";
 import replays from "../examples/replays.json";
 import benchmark from "../docs/research/benchmark.json";
@@ -17,6 +19,7 @@ let chinese = navigator.language.startsWith("zh");
 const opts = { repeats: 3, period: 8, budget: 0 };
 const examples = [
   ["loop", "Checkout loop", "结算模块循环"],
+  ["test-timing", "Timed test failures", "测试计时差异"],
   ["fixed", "Focused repair", "聚焦修复"],
   ["retry", "Build retries", "构建重试"],
 ];
@@ -25,8 +28,14 @@ const runs = examples.map(([id, name, cn]) => ({
   name,
   cn,
   demo: true,
-  trace: parseTrace(scenario(id)),
+  trace: parseTrace(id === "test-timing" ? timedTests : scenario(id)),
 }));
+const timingDemo = runs.find((r) => r.id === "test-timing");
+// Show raw durations only for this built-in demo. Imported results stay folded.
+const demoTimes = timingDemo.trace.events.map((event) => {
+  const range = testTiming(event);
+  return range ? event.result.slice(...range) + "s" : "";
+});
 for (const r of replays) {
   const trace = parseTrace(scenario());
   trace.format = "SWE-agent";
@@ -52,7 +61,7 @@ for (const r of replays) {
     trace,
   });
 }
-let active = runs[0],
+let active = location.hash === "#test-timing" ? timingDemo : runs[0],
   report = analyze(active.trace),
   view = "review",
   selected = 0,
@@ -298,11 +307,13 @@ function download(filename, data) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
-const signalLabels = () => ({
-  cycle: t("Repeated sequence", "重复序列"),
-  reread: t("Read after compaction", "压缩后重读"),
-  budget: t("Call budget reached", "达到调用预算"),
-});
+const signalLabel = (a) =>
+  ({
+    cycle: t("Repeated sequence", "重复序列"),
+    "test-timing": t("Repeat after ignoring timing", "忽略计时后重复"),
+    reread: t("Read after compaction", "压缩后重读"),
+    budget: t("Call budget reached", "达到调用预算"),
+  })[a.match ?? a.type];
 const kinds = () => ({
   read: t("Read", "读取"),
   write: t("Edit attempt", "编辑尝试"),
@@ -351,6 +362,7 @@ function shelf() {
   $("#library").replaceChildren(...groups);
 }
 function refresh(nextReport) {
+  $("#toast").hidden = true;
   document.documentElement.lang = chinese ? "zh-CN" : "en";
   report = nextReport ?? analyze(active.trace, opts);
   if (!report.alerts[selected]) selected = 0;
@@ -359,7 +371,10 @@ function refresh(nextReport) {
   $("#subtitle").textContent =
     (active.demo ? t("Synthetic example", "模拟样例") : active.trace.format) +
     "  /  " +
-    t("Processed in this tab", "在本地标签页内处理");
+    t("Processed in this tab", "在本地标签页内处理") +
+    (opts.ignoreTestTiming
+      ? t("  /  Test timing ignored", "  /  已忽略测试计时")
+      : "");
   const controls = [];
   if (!active.demo && !active.masked) {
     if (!active.stored)
@@ -374,17 +389,30 @@ function refresh(nextReport) {
   $("#actions").replaceChildren(...controls);
   const d = report.diagnostics;
   $("#notices").replaceChildren();
-  if (active.masked)
+  if (active.masked) {
+    const source = el("a", "", "Nebius SWE-agent");
+    source.href =
+      "https://huggingface.co/datasets/nebius/SWE-agent-trajectories/tree/68195a1450865274106246d0d0296a1d6807b88e";
+    const license = el("a", "", "CC BY 4.0");
+    license.href = "https://creativecommons.org/licenses/by/4.0/";
+    for (const link of [source, license]) {
+      link.rel = "noreferrer";
+      link.target = "_blank";
+    }
     $("#notices").append(
       div(
         "warning",
+        source,
+        " · ",
+        license,
+        " · ",
         t(
-          "Nebius SWE-agent · Masked replay. IDs preserve equality. The final call has no recorded result.",
-          "Nebius SWE-agent 公开记录。匿名编号保留相等关系。最后一次调用未记录结果。",
+          "Masked replay. Anonymous IDs replace inputs and results. The final call has no recorded result.",
+          "公开记录经脱敏改编，匿名编号代替输入和结果。最后一次调用未记录结果。",
         ),
       ),
     );
-  else if (Object.values(d).some(Boolean))
+  } else if (Object.values(d).some(Boolean))
     $("#notices").append(
       div(
         "warning",
@@ -450,7 +478,8 @@ function refresh(nextReport) {
 }
 function graph(r, mark, onPick) {
   const N = r.steps.length;
-  const root = div("track");
+  const timed = onPick && active === timingDemo;
+  const root = div(timed ? "track has-duration" : "track");
   const slots = Math.min(N, 90);
   const annotated = new Set();
   for (const a of r.alerts) annotated.add(a.at);
@@ -474,6 +503,7 @@ function graph(r, mark, onPick) {
     );
     const span = window[0].index + "–" + window.at(-1).index;
     bar.title = "#" + span + " · " + kinds()[step.kind];
+    if (timed) bar.append(el("span", "duration", demoTimes[step.index - 1]));
     if (mark >= window[0].index && mark <= window.at(-1).index)
       bar.classList.add("current");
     if (onPick) bar.onclick = () => onPick(step.index);
@@ -539,6 +569,53 @@ function inspectCall(n) {
     evidence(s),
   );
 }
+function timingOption(instant) {
+  const input = el("input");
+  input.type = "checkbox";
+  input.name = "ignoreTestTiming";
+  input.checked = Boolean(opts.ignoreTestTiming);
+  input.setAttribute("aria-describedby", "timing-hint");
+  if (instant)
+    input.onchange = () => {
+      opts.ignoreTestTiming = input.checked;
+      cursor = selected = 0;
+      refresh();
+      ($("input[name=ignoreTestTiming]") ?? $("#tabs [aria-current]")).focus({
+        preventScroll: true,
+      });
+    };
+  const hint = note(
+    instant && active === timingDemo
+      ? t(
+          "Five runs failed the same test. Only the elapsed seconds changed.",
+          "同一测试失败了五次，只有耗时不同。",
+        )
+      : t(
+          "Compare failed unittest and pytest runs without the elapsed seconds in their summaries. Raw results stay intact.",
+          "对比失败的 unittest 和 pytest 结果时，忽略摘要中的运行秒数。原始结果保持不变。",
+        ),
+  );
+  if (instant && opts.ignoreTestTiming) {
+    const first = report.alerts.find((a) => a.match === "test-timing");
+    hint.textContent = first
+      ? t(
+          "First timing match at call #" +
+            first.at +
+            ". Review the original output below.",
+          "第 " + first.at + " 次调用首次匹配。可在下方核对原始结果。",
+        )
+      : t(
+          "No additional matches after ignoring test timing.",
+          "忽略测试耗时后没有发现新的匹配。",
+        );
+  }
+  hint.id = "timing-hint";
+  return div(
+    "timing",
+    el("label", "", input, t("Ignore test timing", "忽略测试计时")),
+    hint,
+  );
+}
 function review() {
   const r = report,
     focus = r.alerts[selected],
@@ -576,18 +653,25 @@ function review() {
       ),
     ),
     note(
-      t(
-        "Height reflects result length. Vertical lines separate conversation segments.",
-        "高度反映结果长度，竖线表示会话片段的边界。",
-      ),
+      active === timingDemo
+        ? t(
+            "The labels show test duration. The five results have the same length.",
+            "上方数值是测试耗时。五次返回的内容长度相同。",
+          )
+        : t(
+            "Height reflects result length. Vertical lines separate conversation segments.",
+            "高度反映结果长度，竖线表示会话片段的边界。",
+          ),
     ),
   );
+  if (opts.ignoreTestTiming || active.trace.events.some(testTiming))
+    panel.append(timingOption(true));
   const cards = div("findings");
   r.alerts.slice(0, 200).forEach((a, i) => {
     const block = button(
       div(
         "signalText",
-        el("strong", "", signalLabels()[a.type]),
+        el("strong", "", signalLabel(a)),
         el(
           "small",
           "",
@@ -633,6 +717,18 @@ function review() {
   const details = div("panel detail");
   if (focus) {
     const summary = {
+      "test-timing": t(
+        "By call #" +
+          focus.at +
+          ", the sequence had repeated " +
+          opts.repeats +
+          " times with only the reported test durations changing.",
+        "到第 " +
+          focus.at +
+          " 次调用，这组操作已重复 " +
+          opts.repeats +
+          " 次，只有测试耗时不同。",
+      ),
       cycle: t(
         "The same " +
           focus.period +
@@ -659,8 +755,8 @@ function review() {
       ),
     };
     details.append(
-      el("h2", "", signalLabels()[focus.type]),
-      el("p", "", summary[focus.type]),
+      el("h2", "", signalLabel(focus)),
+      el("p", "", summary[focus.match ?? focus.type]),
     );
     if (focus.period) {
       const grid = div("seq");
@@ -668,7 +764,9 @@ function review() {
         const row = div("seqrow");
         for (let j = 0; j < focus.period; j++) {
           const n = focus.first + i * focus.period + j;
-          const b = button("#" + n, () => setCursor(n), "callchip");
+          let label = "#" + n;
+          if (active === timingDemo) label += " · " + demoTimes[n - 1];
+          const b = button(label, () => setCursor(n), "callchip");
           b.title = r.steps[n - 1].tool;
           row.append(b);
         }
@@ -678,15 +776,20 @@ function review() {
     }
     details.append(
       note(
-        focus.type === "budget"
+        focus.match === "test-timing"
           ? t(
-              "Decide whether the next call is worth running.",
-              "检查是否还需要继续。",
+              "Check the original error and change the test input or fix before retrying.",
+              "先查看原始错误，再修改测试输入或修复代码后重试。",
             )
-          : t(
-              "Reuse the last result, narrow the range, or check for an external change before retrying.",
-              "先复用已有结果、缩小读取范围，或核对外部状态是否改变。",
-            ),
+          : focus.type === "budget"
+            ? t(
+                "Decide whether the next call is worth running.",
+                "检查是否还需要继续。",
+              )
+            : t(
+                "Reuse the last result, narrow the range, or check for an external change before retrying.",
+                "先复用已有结果、缩小读取范围，或核对外部状态是否改变。",
+              ),
       ),
     );
   } else details.append(el("h2", "", t("Selected call", "所选调用")));
@@ -832,6 +935,14 @@ function compare() {
   for (const [name, get] of [
     [t("Calls", "调用"), (r) => r.steps.length],
     [t("Signals", "信号"), (r) => r.alerts.length],
+    ...(opts.ignoreTestTiming
+      ? [
+          [
+            t("Ignoring timing", "忽略计时后匹配"),
+            (r) => r.alerts.filter((a) => a.match === "test-timing").length,
+          ],
+        ]
+      : []),
     [t("Edit attempts", "编辑尝试"), (r) => r.totals.write],
     [t("Tool errors", "工具错误"), (r) => r.totals.failed],
     [t("Compactions", "压缩"), (r) => r.totals.compact],
@@ -965,11 +1076,13 @@ function lab() {
     editor.append(el("label", "", name, input));
   }
   const apply = el("button", "solid", t("Apply", "应用"));
-  editor.append(apply);
+  editor.append(timingOption(false), apply);
   editor.onsubmit = (e) => {
     e.preventDefault();
     for (const [id] of fields)
       opts[id] = Number(editor.elements.namedItem(id).value);
+    opts.ignoreTestTiming =
+      editor.elements.namedItem("ignoreTestTiming").checked;
     cursor = selected = 0;
     refresh();
     say(t("Recomputed all findings", "已重新分析"));
@@ -1009,8 +1122,8 @@ function lab() {
       title(
         t("Rehearse thresholds", "调整检测阈值"),
         t(
-          "Replays this run only. A higher repeat threshold waits for more evidence. Changes here do not install or modify hooks.",
-          "仅模拟当前运行。更高阈值需要更多重复证据。此处调整不会安装或修改钩子。",
+          "These rules apply across runs in this tab. A higher threshold waits for more evidence. Changes here do not install or modify hooks.",
+          "规则对当前标签页内的所有记录生效。更高阈值需要更多重复证据。此处调整不会安装或修改钩子。",
         ),
       ),
       editor,

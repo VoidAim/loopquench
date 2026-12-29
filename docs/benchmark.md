@@ -19,6 +19,28 @@ All 1,000 rows parsed. We found 25,783 calls, including one unmatched terminal a
 
 All signals occurred before the final unpaired action. Only the last column excludes signals exactly at the last observed result. Public [row indices, step counts and raw response digests](research/benchmark.json) give the first alert as `[row index, first call flagged, total calls, target]`. No third-party code or transcript is executed.
 
+## Timing sensitivity
+
+A follow-up with version 0.2.0 replayed the same 1,000 traces with `--ignore-test-timing`. The SWE-agent importer has no explicit error state for these calls. Zero calls qualified and zero traces changed. This sample can test regression of the default detector. It cannot measure the new option's detection rate.
+
+To see the rule on real test output, run [the controlled probe](../tools/timing_probe.py) in the checkout with Python 3.9+ and Node 22+. No accounts or transcripts are required.
+
+```sh
+python3 tools/timing_probe.py
+# Optional, in an environment with pytest installed
+python3 tools/timing_probe.py --pytest
+```
+
+The probe runs one failing assertion five times in a temporary directory with different delays. It compares the actual unedited output through the CLI, then replaces call 3 with a fresh run where the actual value is 53 instead of 51. The test receives the delays and values via environment variables. The commands visible to the detector stay fixed.
+
+| Runner tested with Python 3.12.16 | Exact alerts | Timing alerts | Timing alerts with changed value |
+|---|---:|---:|---:|
+| unittest | 0 | 1 starting at call 3 | 0 |
+| pytest 9.2.0, quiet | 0 | 1 starting at call 3 | 0 |
+| pytest 9.2.0, standard | 0 | 1 starting at call 3 | 0 |
+
+The probe also checks all five step signatures before and after enabling the option. Results depend on the test runner emitting a recognized summary and stable text apart from the timer. These are deliberately constructed examples and do not measure savings.
+
 ## Inspect counterexamples
 
 - **15420**. Consecutive scroll commands show different text. Checking output suppresses this command-only signal.
@@ -33,12 +55,12 @@ Requires Python 3.9+, curl, Node 22+ and approximately 70 MB of downloads. The s
 
 ```sh
 python3 tools/download.py /tmp/lq-rows
-node tools/benchmark.mjs /tmp/lq-rows > /tmp/lq-result.json
+node tools/benchmark.mjs /tmp/lq-rows --timing > /tmp/lq-result.json
 node tools/examples.mjs /tmp/lq-rows > /tmp/lq-replays.json
 node tools/rehearse.mjs
 node tools/interop.mjs
 ```
 
-Compare the result with the included JSON. An API serialization change can affect digest fields. Check offsets and row contents before comparing results. The last two commands perform a scripted intervention and a separate format check against pinned public [Claude Replay](https://github.com/es617/claude-replay) and [Entire](https://github.com/entireio/cli) fixtures.
+The optional `--timing` switch writes the three sensitivity counts to stderr and leaves the original JSON on stdout. Compare the result with the included JSON. An API serialization change can affect digest fields. Check offsets and row contents before comparing results. The last two commands perform a scripted intervention and a separate format check against pinned public [Claude Replay](https://github.com/es617/claude-replay) and [Entire](https://github.com/entireio/cli) fixtures.
 
 **Limits.** There are no labels for waste. Flagged successes cannot be interpreted as false positives, and unflagged failures cannot be interpreted as missed loops. Holding a lower number of unsuccessful runs for review may be a drawback. This experiment does not show that stopping would improve quality, runtime or expense. The hook has a narrower action policy than either retrospective detector.

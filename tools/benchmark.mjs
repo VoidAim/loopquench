@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
+import { testTiming } from "../src/test-timing.js";
 import { parseTrace, analyze } from "../src/index.js";
 const path = process.argv[2];
 if (!path) throw new Error("Pass the directory created by tools/download.py");
@@ -12,6 +13,8 @@ const stats = () => ({
   flaggedFailures: 0,
   indices: [],
 });
+const checkTiming = process.argv[3] === "--timing";
+const timing = { failedCalls: 0, eligibleCalls: 0, differentRows: 0 };
 const instances = new Set();
 const result = {
   dataset: "nebius/SWE-agent-trajectories",
@@ -56,6 +59,15 @@ for (let i = 0; i < 40; i++) {
     else result.failures++;
     for (const mode of ["commandOnly", "exact"]) {
       const r = analyze(trace, { commandOnly: mode === "commandOnly" });
+      if (checkTiming && mode === "exact") {
+        const extra = analyze(trace, { ignoreTestTiming: true });
+        for (const event of trace.events) {
+          if (event.failed) timing.failedCalls++;
+          if (testTiming(event)) timing.eligibleCalls++;
+        }
+        if (JSON.stringify(extra.alerts) !== JSON.stringify(r.alerts))
+          timing.differentRows++;
+      }
       const first = r.alerts.find((a) => a.type === "cycle");
       if (!first) continue;
       const s = result[mode];
@@ -68,4 +80,5 @@ for (let i = 0; i < 40; i++) {
   }
 }
 result.instances = instances.size;
+if (checkTiming) console.error(JSON.stringify(timing));
 console.log(JSON.stringify(result, null, 2));

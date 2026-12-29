@@ -14,7 +14,7 @@ const print = (value) =>
   process.stdout.write(
     (typeof value === "string" ? value : JSON.stringify(value)) + "\n",
   );
-const help = `LoopQuench 0.1 · local agent trace review
+const help = `LoopQuench 0.2 · local agent trace review
 
   loopquench demo
   loopquench check FILE [--json | --brief] [--strict]
@@ -23,6 +23,8 @@ const help = `LoopQuench 0.1 · local agent trace review
   loopquench hook                    Claude Code PreToolUse via stdin
 
 Options: --repeats 3  --period 8  --budget 0 (calls, 0 disables)
+--ignore-test-timing  Ignore elapsed seconds in failed unittest or pytest
+                      summaries for diagnostics only. Never affects hook.
 check --strict exits 1 for findings and 2 for partial data.
 Reports omit raw arguments, tool names, file paths and outputs.
 `;
@@ -54,7 +56,11 @@ function line(r) {
     totals.write +
     " edit attempts · " +
     alerts.length +
-    " alerts · " +
+    (alerts.length === 1 ? " alert · " : " alerts · ") +
+    (r.settings.ignoreTestTiming
+      ? alerts.filter((a) => a.match === "test-timing").length +
+        " ignoring test timing · "
+      : "") +
     (usage.samples
       ? usage.input + usage.output + " reported tokens"
       : "usage unavailable")
@@ -66,7 +72,7 @@ async function main() {
     return;
   }
   if (command === "--version") {
-    print("0.1.1");
+    print("0.2.0");
     return;
   }
   const { values: v, positionals } = parseArgs({
@@ -79,6 +85,7 @@ async function main() {
       json: { type: "boolean" },
       brief: { type: "boolean" },
       strict: { type: "boolean" },
+      "ignore-test-timing": { type: "boolean" },
     },
   });
   const options = limits({
@@ -90,6 +97,7 @@ async function main() {
     print(await hook(options));
     return;
   }
+  if (v["ignore-test-timing"]) options.ignoreTestTiming = true;
   const required = new Map([
     ["demo", 0],
     ["check", 1],
@@ -150,7 +158,8 @@ async function main() {
           a.first +
           "–" +
           a.last +
-          (a.period ? " · period " + a.period : ""),
+          (a.period ? " · period " + a.period : "") +
+          (a.match === "test-timing" ? " · test timing ignored" : ""),
       );
     if (Object.values(r.diagnostics).some(Boolean))
       print("Partial data: " + JSON.stringify(r.diagnostics));

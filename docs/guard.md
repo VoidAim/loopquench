@@ -2,6 +2,8 @@
 
 Start with `node tools/rehearse.mjs`. It runs the CLI as a subprocess using synthetic hook input and real temporary file reads. Inspect the code and output. The agent in this rehearsal stops at the first denial. A live agent may instead retry.
 
+The [test timing option](formats.md#test-timing) only affects review. The Claude Code hook and `ReadGuard` always require exact matches. Passing `--ignore-test-timing` to `hook` has no effect.
+
 ## In-process integration
 
 Use the [ReadGuard example](../README.md#intervene-inside-an-agent) when you own a serial read loop. Supply a JSON-compatible input including all options affecting the read, and a callback returning a string. The guard retains at most R × P observations, each result at most 131,072 UTF-16 units. Missing, empty, oversized and non-string results or callback exceptions reset the sequence. Overlapping reads are rejected. Call `reset()` at a task boundary and whenever a mutation, external change or user request justifies a new read. Keep input keys short.

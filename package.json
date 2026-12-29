@@ -1,14 +1,17 @@
 {
   "name": "loopquench",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Find repeated agent work, inspect evidence and rehearse a read guard locally.",
   "type": "module",
   "license": "MIT",
-  "author": "iYuMei",
-  "repository": "github:VoidAim/loopquench",
+  "author": "Shane You",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/VoidAim/loopquench.git"
+  },
   "homepage": "https://voidaim.github.io/loopquench/",
   "bin": {
-    "loopquench": "./bin/loopquench.mjs"
+    "loopquench": "bin/loopquench.mjs"
   },
   "exports": "./src/index.js",
   "engines": {
@@ -20,7 +23,8 @@
     "examples",
     "README.zh-CN.md",
     "SECURITY.md",
-    "docs/formats.md"
+    "docs/formats.md",
+    "docs/guard.md"
   ],
   "scripts": {
     "build": "node tools/build.mjs",

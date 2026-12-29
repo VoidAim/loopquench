@@ -1,4 +1,5 @@
 import { canonical, parseTrace } from "./normalize.js";
+import { testTiming } from "./test-timing.js";
 export function limits({ repeats = 3, period = 8, budget = 0 } = {}) {
   if (!Number.isInteger(repeats) || repeats < 2 || repeats > 10)
     throw new Error("repeats must be an integer from 2 to 10");
@@ -36,14 +37,29 @@ function pool() {
 export function analyze(trace, options = {}) {
   const settings = limits(options),
     { repeats, period, budget } = settings;
+  // Diagnostic modes live outside limits(), the only options guards receive.
+  const { ignoreTestTiming = false } = options;
+  if (typeof ignoreTestTiming !== "boolean")
+    throw new Error("ignoreTestTiming must be a boolean");
+  if (ignoreTestTiming && options.commandOnly)
+    throw new Error("ignoreTestTiming cannot be combined with commandOnly");
+  if (ignoreTestTiming) settings.ignoreTestTiming = true;
   const symbols = pool(),
+    timedSymbols = ignoreTestTiming ? pool() : null,
     readHistory = new Map(),
     reread = new Map();
   const steps = [],
     alerts = [],
     totals = { read: 0, write: 0, run: 0, compact: 0, failed: 0 };
-  let slice = [],
-    epoch = 0,
+  // Negative keys belong to a separate namespace. Exact token IDs and
+  // hotspots stay identical when toggling the timing rule.
+  const slice = [],
+    timed = [];
+  const push = (keys, value) => {
+    keys.push(value);
+    if (keys.length > period * repeats) keys.shift();
+  };
+  let epoch = 0,
     prior = -1,
     pos = 0,
     lastCycle = null;
@@ -58,7 +74,7 @@ export function analyze(trace, options = {}) {
         prior = -1;
         reread.clear();
       }
-      slice = [];
+      slice.length = timed.length = 0;
       lastCycle = null;
       continue;
     }
@@ -90,7 +106,7 @@ export function analyze(trace, options = {}) {
       });
     // Missing evidence must never compare equal. A successful attempted edit is a boundary.
     if (!result?.trim() || event.args == null || event.kind === "write") {
-      slice = [];
+      slice.length = timed.length = 0;
       lastCycle = null;
       prior = -1;
       reread.clear();
@@ -112,14 +128,32 @@ export function analyze(trace, options = {}) {
       }
       readHistory.set(token, { epoch, index: pos });
     }
-    slice.push(options.commandOnly ? arg : token);
-    if (slice.length > period * repeats) slice.shift();
-    const size = pattern(slice, repeats, period);
+    push(slice, options.commandOnly ? arg : token);
+    if (timedSymbols) {
+      const range = testTiming(event);
+      let key = token;
+      if (range) {
+        const [from, to] = range;
+        key = -timedSymbols(
+          JSON.stringify([arg, result.slice(0, from), result.slice(to)]),
+        );
+      }
+      push(timed, key);
+    }
+    // Prefer an exact match at this call, even over a shorter relaxed period.
+    const exact = pattern(slice, repeats, period);
+    const size = exact || (timedSymbols && pattern(timed, repeats, period));
     if (!size) {
       lastCycle = null;
       continue;
     }
-    if (lastCycle && lastCycle.period === size && lastCycle.last === pos - 1)
+    const match = exact ? undefined : "test-timing";
+    if (
+      lastCycle &&
+      lastCycle.period === size &&
+      lastCycle.last === pos - 1 &&
+      lastCycle.match === match
+    )
       lastCycle.last = pos;
     else {
       lastCycle = {
@@ -129,6 +163,7 @@ export function analyze(trace, options = {}) {
         last: pos,
         period: size,
       };
+      if (match) lastCycle.match = match;
       alerts.push(lastCycle);
     }
   }
@@ -193,9 +228,13 @@ export function brief(result) {
         " · " +
         {
           cycle:
-            "Repeated period " +
-            a.period +
-            ". Reuse the observation or change the query before retrying.",
+            a.match === "test-timing"
+              ? "Repeated period " +
+                a.period +
+                " after ignoring test timing. Compare the failures before retrying."
+              : "Repeated period " +
+                a.period +
+                ". Reuse the observation or change the query before retrying.",
           reread:
             "At least two unchanged reads crossed compaction. Preserve only the relevant excerpts.",
           budget: "Review the call budget before continuing.",
