@@ -206,6 +206,59 @@ async function test() {
           .at,
         3,
       );
+      const long = [1, 2, 3].map((i) => ({
+        type: "tool",
+        tool: "Bash",
+        input: { command: "pytest -q" },
+        error: true,
+        output:
+          "traceback\n".repeat(850) +
+          "AssertionError: 37 != 51\n1 failed in 0.0" +
+          i +
+          "s\n",
+      }));
+      await upload([
+        {
+          ...payload,
+          name: "long.jsonl",
+          buffer: Buffer.from(JSON.stringify(long)),
+        },
+      ]);
+      await page.getByRole("heading", { name: "long.jsonl" }).waitFor();
+      await page
+        .locator(".signal")
+        .filter({ hasText: "ignoring timing" })
+        .click();
+      for (let i = 0; i < 3; i++) {
+        await page.locator(".callchip").nth(i).click();
+        assert.equal(await page.locator(".evidence pre").count(), 0);
+        assert.doesNotMatch(
+          await page.locator("#workspace").innerText(),
+          /AssertionError|1 failed in/,
+        );
+        await page.locator(".evidence summary").click();
+        const pre = page.locator(".evidence pre");
+        const raw = await pre.innerText();
+        assert.match(
+          raw,
+          /pytest -q[\s\S]*middle omitted[\s\S]*AssertionError: 37 != 51/,
+        );
+        assert(raw.includes("1 failed in 0.0" + (i + 1) + "s"));
+        assert(raw.length < 6100);
+        assert(
+          await pre.evaluate(
+            (node) =>
+              node.scrollTop + node.clientHeight >= node.scrollHeight - 1,
+          ),
+        );
+        await size();
+      }
+      const expandedDownload = page.waitForEvent("download");
+      await click("Export receipt");
+      assert.doesNotMatch(
+        fs.readFileSync(await (await expandedDownload).path(), "utf8"),
+        /37 != 51|pytest|traceback/,
+      );
       await option.uncheck();
       await upload([
         payload,

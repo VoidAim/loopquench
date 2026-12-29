@@ -532,9 +532,17 @@ function evidence(step) {
         JSON.stringify(e?.args, null, 2) +
         "\n\n" +
         (e?.result ?? t("No paired result", "未配对到结果"));
-      summary.append(
-        el("pre", "", raw.slice(0, 6000) + (raw.length > 6000 ? "\n…" : "")),
-      );
+      // The failure summary is at the end of a test run. Keep the preview
+      // bounded, and only put the original text into the DOM on demand.
+      const long = raw.length > 6000;
+      const excerpt = long
+        ? raw.slice(0, 3000) +
+          t("\n… middle omitted …\n", "\n… 中间部分已省略 …\n") +
+          raw.slice(-3000)
+        : raw;
+      const pre = el("pre", "", excerpt);
+      summary.append(pre);
+      if (long && testTiming(e)) pre.scrollTop = pre.scrollHeight;
     }
   };
   return summary;

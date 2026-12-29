@@ -47,7 +47,7 @@ Direct commands, including simple `uv run` and `poetry run` prefixes, are recogn
 
 Every call still checks for an exact cycle first, even if the optional rule could find a shorter cycle. A second pass over the recent window can match sequences containing both failed tests and unchanged calls. All other text, arguments, error state, counts and boundaries keep their original significance. Hotspots, read matching, step IDs and raw evidence stay exact.
 
-When enabled, receipts include `settings.ignoreTestTiming: true`. Only a cycle that needed the extra comparison has `"match":"test-timing"`. No duration or raw error text is added. The `--strict` flag controls exit status independently. A timing finding counts as a finding when both flags are supplied.
+When enabled, receipts include `settings.ignoreTestTiming: true`. Only a cycle that needed the extra comparison has `"match":"test-timing"`. No duration or raw error text is added. Expanding an individual call in the viewer shows a local preview. For long outputs it shows the first and last 3,000 string units, marks the omitted middle and scrolls recognized failures to the summary. The original result remains intact in memory. The `--strict` flag controls exit status independently. A timing finding counts as a finding when both flags are supplied.
 
 ## Modules
 
